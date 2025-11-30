@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Animated Application Page</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #dfe9f3, #ffffff);
+            animation: fadeInPage 1.5s ease-in forwards;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        @keyframes fadeInPage {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .form-container {
+            background: white;
+            padding: 30px;
+            width: 350px;
+            border-radius: 15px;
+            box-shadow: 0 6px 25px rgba(0,0,0,0.15);
+            animation: slideUp 1.2s ease-out;
+        }
+
+        @keyframes slideUp {
+            from { transform: translateY(40px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        h1 {
+            text-align: center;
+            animation: glow 2.5s infinite alternate ease-in-out;
+        }
+
+        @keyframes glow {
+            0%   { text-shadow: 0 0 5px #4a90e2; }
+            100% { text-shadow: 0 0 20px #4a90e2; }
+        }
+
+        input[type="text"] {
+            width: 100%;
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid #aaa;
+            margin-bottom: 15px;
+            transition: 0.3s;
+        }
+
+        input[type="text"]:focus {
+            transform: scale(1.03);
+            border-color: #4a90e2;
+            box-shadow: 0 0 10px rgba(74,144,226,0.4);
+        }
+
+        input[type="file"] { display: none; }
+
+        .upload-btn, button {
+            display: inline-block;
+            width: 100%;
+            padding: 14px;
+            background: #4a90e2;
+            color: white;
+            border-radius: 10px;
+            cursor: pointer;
+            border: none;
+            font-size: 17px;
+            transition: 0.3s ease;
+            margin-bottom: 15px;
+            animation: pulse 2.3s infinite alternate ease-in-out;
+        }
+
+        .upload-btn:hover, button:hover {
+            background: #357abd;
+            transform: scale(1.06);
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            100% { transform: scale(1.04); }
+        }
+
+        .error {
+            color: red;
+            font-size: 14px;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="form-container">
+        <h3>APPLICATION FOR EDITORIAL BOARD</h3>
+
+        <div id="errorMsg" class="error"></div>
+
+        <form id="appForm">
+            <input type="text" id="name" placeholder="Enter your Name">
+            <input type="text" id="year" placeholder="Year of Study">
+            <input type="text" id="course" placeholder="Course">
+            <input type="text" id="phone" placeholder="Enter your Phone Number">
+
+            <label for="file-upload" class="upload-btn">
+                📄 Attach your application letter
+            </label>
+            <input id="file-upload" type="file" name="attachment">
+            <label style="font-size: 13px;display:block;margin-top:8px;">
+                <input type="checkbox" id="autoSend" style="vertical-align:middle;margin-right:8px;" />
+                Auto-send via server (Twilio) if available
+            </label>
+
+            <button type="submit" id="submitBtn">Submit</button>
+        </form>
+    </div>
+
+    <script>
+        // Listen for the form submit so pressing Enter will work as well
+        document.getElementById('appForm').addEventListener('submit', function (e) {
+            e.preventDefault();
+            sendToWhatsApp();
+        });
+
+        async function sendToWhatsApp() {
+            let number = "254746088191";
+
+            let name = document.getElementById("name").value.trim();
+            let year = document.getElementById("year").value.trim();
+            let course = document.getElementById("course").value.trim();
+            let phone = document.getElementById("phone").value.trim();
+            let fileInput = document.getElementById("file-upload");
+
+            let errorMsg = document.getElementById("errorMsg");
+
+            // Validate all fields
+            if (!name || !year || !course || !phone) {
+                errorMsg.textContent = "⚠ Please fill in all fields before submitting.";
+                return;
+            }
+
+            if (fileInput.files.length === 0) {
+                errorMsg.textContent = "⚠ Please attach your application letter.";
+                return;
+            }
+
+            errorMsg.textContent = ""; // Clear errors
+
+            let file = fileInput.files[0];
+
+            // WhatsApp cannot send the file automatically, but we include its details
+            let fileInfo =
+                "\nAttached File: " + file.name +
+                "\nFile Size: " + (file.size / 1024).toFixed(1) + " KB";
+
+            let message =
+                "APPLICATION FOR EDITORIAL BOARD\n\n" +
+                "Name: " + name + "\n" +
+                "Year of Study: " + year + "\n" +
+                "Course: " + course + "\n" +
+                "Phone: " + phone + "\n" +
+                fileInfo +
+                "\n\nPlease upload the file manually here in WhatsApp.";
+
+            // Construct wa.me url to prefill the message in WhatsApp
+            // Note: For security and privacy reasons, browsers cannot automatically send a WhatsApp message
+            // without user interaction. This opens the WhatsApp chat with a prefilled message and the user
+            // needs to confirm/send it. For full automation, see the README below (Twilio server-side option).
+            let url = "https://wa.me/" + number + "?text=" + encodeURIComponent(message);
+
+            const autoSend = document.getElementById('autoSend').checked;
+            if (autoSend) {
+                // Try to POST to server to send automatically via Twilio
+                try {
+                    const response = await fetch('http://localhost:3000/send', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            to: 'whatsapp:+' + number,
+                            body: message
+                        })
+                    });
+                    const json = await response.json();
+                    if (response.ok) {
+                        errorMsg.textContent = '✅ Message sent via server (Twilio) successfully.';
+                        return;
+                    } else {
+                        throw new Error(json.error || 'Failed to send');
+                    }
+                } catch (err) {
+                    // If the automatic server send fails, fallback to wa.me
+                    console.warn('Server send failed - falling back to wa.me', err);
+                    errorMsg.textContent = '⚠ Server send failed; opening WhatsApp chat instead.';
+                }
+            }
+
+            // Open the WhatsApp chat in a new window/tab
+            const win = window.open(url, "_blank");
+            if (win) {
+                win.focus();
+            } else {
+                // If a popup is blocked, fallback to navigating in the same tab
+                window.location.href = url;
+            }
+
+            // Provide immediate UI feedback
+            let submitBtn = document.getElementById('submitBtn');
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Opening WhatsApp...';
+
+            // Restore button after a short delay for usability
+            setTimeout(() => {
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Submit';
+            }, 3000);
+        }
+    </script>
+
+</body>
+</html>
